@@ -1,7 +1,9 @@
 package com.firaz.inspection.resource;
 
+import java.util.List;
 import java.util.UUID;
 
+import com.firaz.inspection.dto.AuditDto;
 import com.firaz.inspection.dto.CreateInspectionRequest;
 import com.firaz.inspection.dto.Envelope;
 import com.firaz.inspection.dto.InspectionDto;
@@ -44,6 +46,12 @@ public class InspectionResource {
 	@Path("/{id}")
 	public Envelope<InspectionDto> get(@PathParam("id") UUID id) {
 		return Envelope.ok("Inspection retrieved successfully", inspectionService.get(id));
+	}
+
+	@GET
+	@Path("/{id}/audit")
+	public Envelope<List<AuditDto>> audit(@PathParam("id") UUID id) {
+		return Envelope.ok("Audit log retrieved successfully", inspectionService.audit(id));
 	}
 
 	@POST

@@ -13,6 +13,7 @@ import com.firaz.inspection.dto.AuditDto;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.Filters;
+import com.mongodb.client.model.Indexes;
 import com.mongodb.client.model.Sorts;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -28,6 +29,8 @@ public class AuditService {
 	public AuditService(MongoClient mongoClient,
 			@ConfigProperty(name = "quarkus.mongodb.database") String database) {
 		this.collection = mongoClient.getDatabase(database).getCollection("audit_logs");
+		
+		this.collection.createIndex(Indexes.ascending("inspection_id", "at"));
 	}
 
 	public void record(UUID inspectionId, String action, String fromStatus, String toStatus,

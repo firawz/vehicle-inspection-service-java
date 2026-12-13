@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.firaz.inspection.dto.AuditDto;
 import com.firaz.inspection.dto.CreateInspectionRequest;
 import com.firaz.inspection.dto.FieldError;
 import com.firaz.inspection.dto.InspectionDto;
@@ -177,6 +178,14 @@ public class InspectionService {
 		auditService.record(inspection.id, "STATUS_CHANGE", from.name(), target.name(), request.actor(), meta);
 
 		return InspectionDto.from(inspection);
+	}
+
+	// E8
+	public List<AuditDto> audit(UUID id) {
+		if (inspectionRepository.findById(id) == null) {
+			throw ApiException.notFound("Inspection not found");
+		}
+		return auditService.findByInspection(id);
 	}
 
 	private InspectionStatus parseStatus(String value) {
