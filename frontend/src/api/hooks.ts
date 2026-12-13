@@ -9,7 +9,7 @@ export function isUuid(value: string): boolean {
   return UUID_PATTERN.test(value)
 }
 
-const inspectionKey = (id: string) => ['inspection', id] as const
+export const inspectionKey = (id: string) => ['inspection', id] as const
 
 // E1
 export function useVehicles() {
