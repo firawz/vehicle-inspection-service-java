@@ -5,6 +5,7 @@ import java.util.UUID;
 import com.firaz.inspection.dto.CreateInspectionRequest;
 import com.firaz.inspection.dto.Envelope;
 import com.firaz.inspection.dto.InspectionDto;
+import com.firaz.inspection.dto.TransitionRequest;
 import com.firaz.inspection.dto.UpdateInspectionRequest;
 import com.firaz.inspection.service.InspectionService;
 
@@ -43,6 +44,12 @@ public class InspectionResource {
 	@Path("/{id}")
 	public Envelope<InspectionDto> get(@PathParam("id") UUID id) {
 		return Envelope.ok("Inspection retrieved successfully", inspectionService.get(id));
+	}
+
+	@POST
+	@Path("/{id}/transition")
+	public Envelope<InspectionDto> transition(@PathParam("id") UUID id, @NotNull @Valid TransitionRequest request) {
+		return Envelope.ok("Inspection status updated successfully", inspectionService.transition(id, request));
 	}
 
 	@PUT

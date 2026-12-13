@@ -41,7 +41,7 @@ class InspectionGetUpdateTest {
 		return given().contentType("application/json").body(body).put("/api/v1/inspections/" + id).then();
 	}
 
-	// Ubah status langsung di database, karena endpoint transisi (E6) belum ada.
+	// Ubah status langsung di database, supaya tes R6 tidak bergantung pada endpoint transisi.
 	@Transactional
 	void setStatus(String id, String status) {
 		em.createNativeQuery("update inspection set status = '" + status + "' where id = cast('" + id + "' as uuid)")

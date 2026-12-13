@@ -1,13 +1,16 @@
 package com.firaz.inspection.service;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.firaz.inspection.dto.CreateInspectionRequest;
 import com.firaz.inspection.dto.FieldError;
 import com.firaz.inspection.dto.InspectionDto;
 import com.firaz.inspection.dto.ItemRequest;
+import com.firaz.inspection.dto.TransitionRequest;
 import com.firaz.inspection.dto.UpdateInspectionRequest;
 import com.firaz.inspection.entity.Inspection;
 import com.firaz.inspection.entity.InspectionItem;
@@ -28,12 +31,14 @@ public class InspectionService {
 	private final InspectionRepository inspectionRepository;
 	private final VehicleRepository vehicleRepository;
 	private final InspectionValidator validator;
+	private final AuditService auditService;
 
 	public InspectionService(InspectionRepository inspectionRepository, VehicleRepository vehicleRepository,
-			InspectionValidator validator) {
+			InspectionValidator validator, AuditService auditService) {
 		this.inspectionRepository = inspectionRepository;
 		this.vehicleRepository = vehicleRepository;
 		this.validator = validator;
+		this.auditService = auditService;
 	}
 
 	@Transactional
@@ -123,6 +128,63 @@ public class InspectionService {
 		inspection.version++;
 		inspectionRepository.flush();
 		return InspectionDto.from(inspection);
+	}
+
+	// E6
+	@Transactional
+	public InspectionDto transition(UUID id, TransitionRequest request) {
+		// Kunci baris, supaya dua transisi bersamaan tidak sama-sama lolos dan audit tidak tertulis dua kali.
+		Inspection inspection = inspectionRepository.findById(id, LockModeType.PESSIMISTIC_WRITE);
+		if (inspection == null) {
+			throw ApiException.notFound("Inspection not found");
+		}
+
+		InspectionStatus target = parseStatus(request.to());
+		if (target == null) {
+			throw ApiException.badRequest("Validation failed", List.of(
+				new FieldError("to", "must be DRAFT, SUBMITTED, APPROVED or RECHECK")));
+		}
+
+		// R4
+		InspectionStatus from = inspection.status;
+		if (!from.canMoveTo(target)) {
+			throw ApiException.conflict("Illegal transition", List.of(
+					new FieldError("to", from + " cannot move to " + target)));
+		}
+
+		// R5
+		if (target == InspectionStatus.SUBMITTED) {
+			List<String> filled = new ArrayList<>();
+			for (InspectionItem item : inspection.items) {
+				filled.add(item.pointCode);
+			}
+			List<FieldError> missing = validator.missingPoints(filled);
+			if (!missing.isEmpty()) {
+				throw ApiException.badRequest("Inspection is incomplete", missing);
+			}
+		}
+
+		inspection.status = target;
+		inspection.version++;
+		inspectionRepository.flush();
+
+		// R7: audit ditulis terakhir, masih di dalam transaksi. Kalau MongoDB gagal, exception membatalkan
+		// perubahan status di PostgreSQL, jadi tidak ada perubahan status tanpa catatan audit.
+		Map<String, Object> meta = new HashMap<>();
+		if (request.note() != null) {
+			meta.put("note", request.note());
+		}
+		auditService.record(inspection.id, "STATUS_CHANGE", from.name(), target.name(), request.actor(), meta);
+
+		return InspectionDto.from(inspection);
+	}
+
+	private InspectionStatus parseStatus(String value) {
+		try {
+			return InspectionStatus.valueOf(value);
+		} catch (IllegalArgumentException e) {
+			return null;
+		}
 	}
 
 	private InspectionItem toItem(Inspection inspection, ItemRequest itemRequest) {

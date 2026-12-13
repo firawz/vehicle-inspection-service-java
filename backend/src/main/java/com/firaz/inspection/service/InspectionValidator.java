@@ -1,6 +1,7 @@
 package com.firaz.inspection.service;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -59,6 +60,17 @@ public class InspectionValidator {
 			}
 			if (condition == ItemCondition.MAJOR_DAMAGE && (item.photoRefs() == null || item.photoRefs().isEmpty())) {
 				errors.add(new FieldError(field, "photo_refs needs at least one entry for MAJOR_DAMAGE"));
+			}
+		}
+		return errors;
+	}
+
+	// R5: untuk SUBMITTED, ke-14 titik checklist harus sudah ada. Satu error untuk tiap titik yang kurang.
+	public List<FieldError> missingPoints(Collection<String> filledPointCodes) {
+		List<FieldError> errors = new ArrayList<>();
+		for (String code : checklist.allPointCodes()) {
+			if (!filledPointCodes.contains(code)) {
+				errors.add(new FieldError("items." + code, "point is not filled"));
 			}
 		}
 		return errors;
