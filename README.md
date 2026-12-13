@@ -1,69 +1,91 @@
-# vehicle-inspection-service-java
+# Vehicle Inspection Service
 
-This project uses Quarkus, the Supersonic Subatomic Java Framework.
+Technical test (Fullstack, Java Quarkus + React). Inspectors fill a 14-point checklist per vehicle, devices can work
+offline and sync later, a supervisor approves or asks for a recheck. Backend: Quarkus 3.40 on Java 21, PostgreSQL for
+inspections, MongoDB for the audit log. Frontend: one React + TypeScript screen, the inspection form.
 
-If you want to learn more about Quarkus, please visit its website: <https://quarkus.io/>.
+## Architecture
 
-## Running the application in dev mode
-
-You can run your application in dev mode that enables live coding using:
-
-```shell script
-./mvnw quarkus:dev
+```
+frontend/ (Vite, React, TypeScript)  ──HTTP──▶  backend/ (Quarkus REST, port 8080)
+                                                  resource → service → repository
+                                                  ├─ PostgreSQL: vehicle, inspection, inspection_item (Flyway migrations)
+                                                  └─ MongoDB: audit log, one document per event (append-only)
 ```
 
-> **_NOTE:_**  Quarkus now ships with a Dev UI, which is available in dev mode only at <http://localhost:8080/q/dev/>.
+- **Backend** (`backend/src/main/java/com/firaz/inspection/`): `resource` validates input and maps HTTP, `service` holds
+  the business rules R1 to R7 and the sync logic, `repository` holds the queries. Errors go through central exception
+  mappers into one envelope (`{success, message, errors[{field, reason}]}`). Each request is logged as JSON with a
+  request id (`X-Request-Id`, generated when missing).
+- **Checklist**: `backend/src/main/resources/checklist.json` (moved there from the repository root). The backend loads it
+  at startup; the frontend imports the same file at build time, so there is one copy.
+- **Frontend** (`frontend/src/`): `api/` is the typed client and the data hooks (TanStack Query), `form/` is the form
+  model and the client-side rules (pure functions with tests), `pages/` and `components/` are the screen.
 
-## Packaging and running the application
+## Running
 
-The application can be packaged using:
+Requirements: Docker, Java 21 (for running tests), Node.js 22.22 or newer (required by React Router 8; tested on Node 26), Python 3.8+ (seed script).
 
-```shell script
-./mvnw package
-```
+| What | Command |
+|---|---|
+| Backend + PostgreSQL + MongoDB | `docker compose up --build` (API on http://localhost:8080; works without a `.env` file) |
+| OpenAPI | http://localhost:8080/q/openapi |
+| Health (readiness checks PostgreSQL and MongoDB) | http://localhost:8080/q/health |
+| Backend tests | `cd backend && ./mvnw test` (Docker must be running: tests start throw-away databases) |
+| Frontend | `cd frontend && npm install && npm run dev`, then open http://localhost:5173 |
+| Frontend tests and checks | `cd frontend && npm test && npm run lint && npm run build` |
+| Seed 50,000 inspections | `python3 scripts/seed_via_api.py --count 50000` |
+| List latency | `python3 scripts/measure_list.py "status=SUBMITTED&limit=20&page=1"` |
 
-It produces the `quarkus-run.jar` file in the `target/quarkus-app/` directory.
-Be aware that it’s not an _über-jar_ as the dependencies are copied into the `target/quarkus-app/lib/` directory.
+Configuration:
+- Root `.env.example`: database names and passwords, and `CORS_ORIGINS` (origins allowed to call the API from a
+  browser, comma-separated, default `http://localhost:5173`). Database ports are not published by default; copy
+  `docker-compose.override.example.yml` to `docker-compose.override.yml` to reach them from the host.
+- `frontend/.env.example`: `VITE_API_URL` (backend address, default `http://localhost:8080` when unset).
 
-The application is now runnable using `java -jar target/quarkus-app/quarkus-run.jar`.
+## Frontend
 
-If you want to build an _über-jar_, execute the following command:
+One screen, at `/inspections/new` and `/inspections/:id`.
 
-```shell script
-./mvnw package -Dquarkus.package.jar.type=uber-jar
-```
+| 1280 px | 768 px |
+|---|---|
+| ![Form at 1280 px with server errors](docs/screenshots/form-1280.png) | ![Form at 768 px](docs/screenshots/form-768.png) |
 
-The application, packaged as an _über-jar_, is now runnable using `java -jar target/*-runner.jar`.
+- **Simpan Draft** creates the inspection (E2) or updates it with its current `version` (E3). **Submit** saves first when
+  there are unsaved changes, then moves the inspection to SUBMITTED (E6). Status and version are always shown.
+- Client-side checks mirror R2 and R3: switching the key off locks both ENGINE points to NOT_INSPECTABLE (with a default
+  note) and switching it back restores what was there; NOT_INSPECTABLE needs a note; MAJOR_DAMAGE needs a photo name.
+  The server stays the authority (for example R5, all 14 points, is only checked by the server).
+- Server errors appear under their field (`items.<POINT_CODE>`, `inspector_name`, ...); errors without a field on the
+  screen go to a summary at the top. Every save and submit ends with a toast.
+- A stale version (409) shows a banner with "Muat versi terbaru"; local edits stay until that button is pressed.
+  SUBMITTED and APPROVED inspections are read-only; RECHECK can be edited and submitted again.
 
-## Creating a native executable
+## Bonus: keyset pagination (B3)
 
-You can create a native executable using:
+`GET /api/v1/inspections` accepts an optional `cursor` (the `meta.next_cursor` of the previous page). Without `cursor` the
+endpoint works exactly as the contract says (`page`, `limit`, `meta.page/limit/total`). With `cursor` it skips the
+`count(*)` and reads only the rows after the cursor, so a deep page costs the same as the first one. Numbers with 50,001
+inspections are in `docs/perf/keyset.txt` (page 2000: offset 15.1 ms, cursor 3.8 ms HTTP median).
 
-```shell script
-./mvnw package -Dnative
-```
+## Technical decisions and trade-offs
 
-Or, if you don't have GraalVM installed, you can run the native executable build in a container using:
+<!-- FIRAZ: write at least three decisions with their trade-offs, in your own words:
+     (1) why MongoDB for the audit log instead of PostgreSQL,
+     (2) the idempotency and conflict strategy of the sync endpoint (E7),
+     (3) one performance decision (index in b9c7b97 and/or keyset pagination). -->
 
-```shell script
-./mvnw package -Dnative -Dquarkus.native.container-build=true
-```
+## Assumptions
 
-You can then execute your native executable with: `./target/vehicle-inspection-service-java-1.0.0-SNAPSHOT-runner`
-
-If you want to learn more about building native executables, please consult <https://quarkus.io/guides/maven-tooling>.
-
-## Related Guides
-
-- REST ([guide](https://quarkus.io/guides/rest)): Build RESTful web services and APIs using Jakarta REST (formerly JAX-RS)
-
-## Provided Code
-
-### REST
-
-Easily start your REST Web Services
-
-[Related guide section...](https://quarkus.io/guides/getting-started-reactive#reactive-jax-rs-resources)
+- The checklist is the only one in use (`CAR`, 14 points); there is no endpoint to change it.
+- `actor` of a status change made from the form is the inspector name on the form.
+- `inspector_name` length is counted like Java `String.length()` (UTF-16 units), at most 100, after trimming spaces.
+- The form shows server error reasons as the API sends them (English); labels and client-side messages are Indonesian.
+- Submit from the form saves unsaved changes first, because E6 changes only the status.
+- The form has no supervisor actions (approve, recheck); those are done through the API (E6).
+- The form works online only. Offline work is what the sync endpoint (E7) is for; the screen does not use it.
+- E5 keeps `id` ascending as the second sort key after `updated_at` descending, so pages are stable when two rows share
+  a timestamp. `meta.next_cursor` is an extra field; it is omitted on the last page.
 
 ## Deklarasi penggunaan AI
 Soal ini membolehkan penggunaan AI. Saya memakai asisten coding AI (Claude, lewat sesi chat di editor/terminal) sepanjang pengerjaan.
