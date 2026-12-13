@@ -1,0 +1,23 @@
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--status-recheck-ink);
+  border-radius: var(--radius);
+  background: var(--status-recheck-bg);
+}
+
+.title {
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--status-recheck-ink);
+}
+
+@media (max-width: 640px) {
+  .banner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
