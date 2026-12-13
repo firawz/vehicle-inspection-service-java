@@ -27,8 +27,8 @@ import jakarta.persistence.Table;
 public class Inspection {
 
 	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	public Long id;
+	@GeneratedValue(strategy = GenerationType.UUID)
+	public UUID id;
 
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "vehicle_id", nullable = false)

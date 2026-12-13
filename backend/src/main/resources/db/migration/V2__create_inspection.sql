@@ -1,5 +1,5 @@
 CREATE TABLE inspection (
-	id BIGSERIAL PRIMARY KEY,
+	id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 	vehicle_id BIGINT NOT NULL REFERENCES vehicle (id),
 	client_id UUID UNIQUE,
 	inspector_name VARCHAR(100) NOT NULL,
