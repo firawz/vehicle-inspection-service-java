@@ -16,6 +16,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 
 @Entity
@@ -23,7 +24,9 @@ import jakarta.persistence.Table;
 public class InspectionItem {
 
 	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	// Sequence dengan increment 50 (V5): id diambil per 50, sehingga INSERT item bisa di-batch.
+	@GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "inspection_item_id")
+	@SequenceGenerator(name = "inspection_item_id", sequenceName = "inspection_item_id_seq", allocationSize = 50)
 	public Long id;
 
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
