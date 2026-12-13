@@ -179,6 +179,16 @@ class InspectionSyncTest {
 	}
 
 	@Test
+	void inspectorNameWithControlCharacterIsRejected() {
+		String clientId = UUID.randomUUID().toString();
+		sync(batch(inspection(clientId, "null", 1, "Rina\\tX", "DRAFT", items(1))))
+				.statusCode(200)
+				.body("data.results[0].result", is("REJECTED"))
+				.body("data.results[0].errors[0].field", is("inspector_name"))
+				.body("data.results[0].errors[0].reason", is("must not contain control characters"));
+	}
+
+	@Test
 	void s5OneInvalidItemIsRejectedAndTheOthersStillProcessed() {
 		String good1 = UUID.randomUUID().toString();
 		String bad = UUID.randomUUID().toString();
@@ -214,6 +224,39 @@ class InspectionSyncTest {
 				.body("data.results[0].errors.field", hasItem("items.ENG_BAY"));
 
 		assertEquals(before, vehicleTotal(14));
+	}
+
+	@Test
+	void draftFromDeviceOnRecheckInspectionSavesEditsAndKeepsRecheck() {
+		String clientId = UUID.randomUUID().toString();
+		String id = sync(batch(inspection(clientId, "null", 12, "Rina", "SUBMITTED", items(14))))
+				.extract().path("data.results[0].inspection_id");
+		given().contentType("application/json").body("{\"to\":\"RECHECK\",\"actor\":\"supervisor\"}")
+				.post("/api/v1/inspections/" + id + "/transition").then().statusCode(200);
+
+		String edit = batch(inspection(clientId, "2", 12, "Budi", "DRAFT", items(14)));
+		sync(edit).statusCode(200)
+				.body("data.results[0].result", is("UPDATED"))
+				.body("data.results[0].server_version", is(3));
+		given().get("/api/v1/inspections/" + id).then()
+				.body("data.inspector_name", is("Budi"))
+				.body("data.status", is("RECHECK"))
+				.body("data.version", is(3));
+
+		// Kirim ulang perubahan yang sama: DUPLICATE, bukan CONFLICT.
+		sync(edit).statusCode(200).body("data.results[0].result", is("DUPLICATE"));
+
+		// Status di luar DRAFT/SUBMITTED tidak boleh dianggap DUPLICATE walau sama dengan status server.
+		sync(batch(inspection(clientId, "3", 12, "Budi", "RECHECK", items(14)))).statusCode(200)
+				.body("data.results[0].result", is("REJECTED"))
+				.body("data.results[0].errors", hasSize(1))
+				.body("data.results[0].errors[0].field", is("status"));
+
+		sync(batch(inspection(clientId, "3", 12, "Budi", "SUBMITTED", items(14)))).statusCode(200)
+				.body("data.results[0].result", is("UPDATED"));
+		given().get("/api/v1/inspections/" + id).then()
+				.body("data.status", is("SUBMITTED"))
+				.body("data.version", is(4));
 	}
 
 	@Test

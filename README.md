@@ -64,3 +64,32 @@ If you want to learn more about building native executables, please consult <htt
 Easily start your REST Web Services
 
 [Related guide section...](https://quarkus.io/guides/getting-started-reactive#reactive-jax-rs-resources)
+
+## Deklarasi penggunaan AI
+Soal ini membolehkan penggunaan AI. Saya memakai asisten coding AI (Claude, lewat sesi chat di editor/terminal) sepanjang pengerjaan.
+
+### Bagian yang dibantu AI
+- Kode backend di `backend/src/main`: entity, DTO, service, resource, validator R4 & R7, error mapping, dan offline sync (E7). Dikerjakan bertahap untuk di analisa, di mengerti karena belum terbiasa dengan process java, satu endpoint per commit.
+- Seluruh test di `backend/src/test`, kecuali `GreetingResourceTest` dan `GreetingResourceIT` yang dibuat generator code.quarkus.io saat project dibuat.
+- Index `V4__add_inspection_list_index.sql`, `v5`, `v6` untuk performance enhancement.
+- Draf pesan commit. Saya yang menyalin dan menekan commit.
+- Code frontend full AI
+- Membuat OpenApi
+
+### Bagian yang saya kerjakan sendiri
+- Kode backend di `backend/src/main`: Service Inspection (CRUD), Controller -> service -> repository -> entity vehicle
+- Memutuskan urutan kerja dan pilihan, misalnya apakah bonus B2 atau B3 dikerjakan, dan meminta `.env.example` diperiksa.
+- Keputusan desain yang mengubah kode: id inspeksi memakai UUID (migrasi diubah), DTO tetap memakai `record`, perubahan yang tidak perlu di commit dibatalkan kecuali `Envelope`, dan pilihan aturan validasi `@NotNull` / `@NotBlank` untuk request POST.
+- Membuat `Dockerfile` dan `docker-compose.yml`.
+- Menjalankan pengukuran di terminal saya sendiri (50.001 inspeksi, `EXPLAIN ANALYZE` sebelum dan sesudah index) dan memeriksa hasilnya.
+- Membuat semua commit & push.
+
+### Cara saya memeriksa hasil AI
+- Menjalankan test (`./mvnw test`) dan membaca hasilnya.
+- Mengukur performa query sendiri, bukan hanya percaya klaim AI.
+- Menguji clone bersih dengan `docker compose up --build`.
+- Mencoba API yang dibuat ai via Postman
+- Code review dan analisa behaviour java, panache, quarkus. 
+
+### Satu contoh AI salah
+AI memberi perintah ukur index yang salah (`trap EXIT` tidak jalan di terminal interaktif), jadi hasil "sesudah" sama dengan "sebelum". Dari hasil yang sama persis itu ketahuan ada yang salah. Perintah diperbaiki dan pengukuran saya ulang.

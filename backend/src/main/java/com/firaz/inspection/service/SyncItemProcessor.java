@@ -114,9 +114,10 @@ public class SyncItemProcessor {
 	private SyncResult updateExisting(Inspection existing, SyncInspectionRequest item, Vehicle vehicle,
 			String deviceId) {
 		List<FieldError> errors = validatePayload(item, vehicle);
-		InspectionStatus target = parseStatus(item.status());
-		// Status server DRAFT atau RECHECK. Pindah status tetap harus sah menurut R4 (misalnya RECHECK -> DRAFT tidak).
-		if (target != null && target != existing.status && !existing.status.canMoveTo(target)) {
+		InspectionStatus target = effectiveStatus(existing.status, parseStatus(item.status()));
+		// Status server DRAFT atau RECHECK. Pindah status tetap harus sah menurut R4.
+		// Status di luar DRAFT/SUBMITTED sudah dilaporkan validatePayload, jadi tidak dilaporkan dua kali.
+		if (isDeviceStatus(item.status()) && target != existing.status && !existing.status.canMoveTo(target)) {
 			errors.add(new FieldError("status", existing.status + " cannot move to " + target));
 		}
 		if (!errors.isEmpty()) {
@@ -163,8 +164,7 @@ public class SyncItemProcessor {
 		if (item.hasKey() == null) {
 			errors.add(new FieldError("has_key", "is required"));
 		}
-		if (parseStatus(item.status()) == null
-				|| (!"DRAFT".equals(item.status()) && !"SUBMITTED".equals(item.status()))) {
+		if (!isDeviceStatus(item.status())) {
 			errors.add(new FieldError("status", "must be DRAFT or SUBMITTED"));
 		}
 
@@ -191,7 +191,8 @@ public class SyncItemProcessor {
 		if (!Objects.equals(existing.vehicle.id, item.vehicleId())
 				|| !Objects.equals(existing.inspectorName, item.inspectorName())
 				|| item.hasKey() == null || existing.hasKey != item.hasKey()
-				|| !existing.status.name().equals(item.status())) {
+				|| !isDeviceStatus(item.status())
+				|| existing.status != effectiveStatus(existing.status, parseStatus(item.status()))) {
 			return false;
 		}
 		List<ItemRequest> incoming = itemsOf(item);
@@ -209,6 +210,20 @@ public class SyncItemProcessor {
 					deviceItem.photoRefs() == null ? List.of() : deviceItem.photoRefs()));
 		}
 		return serverItems.equals(deviceItems);
+	}
+
+	// Perangkat hanya boleh mengirim DRAFT atau SUBMITTED; nilai lain tidak pernah DUPLICATE, selalu REJECTED.
+	private static boolean isDeviceStatus(String status) {
+		return "DRAFT".equals(status) || "SUBMITTED".equals(status);
+	}
+
+	// Untuk inspeksi RECHECK, DRAFT dari perangkat berarti "simpan perubahan tanpa submit":
+	// status server tetap RECHECK (RECHECK -> DRAFT bukan transisi sah di R4).
+	private static InspectionStatus effectiveStatus(InspectionStatus server, InspectionStatus requested) {
+		if (server == InspectionStatus.RECHECK && requested == InspectionStatus.DRAFT) {
+			return InspectionStatus.RECHECK;
+		}
+		return requested;
 	}
 
 	private List<ItemRequest> itemsOf(SyncInspectionRequest item) {
