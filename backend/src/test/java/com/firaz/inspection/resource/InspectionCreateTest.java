@@ -54,6 +54,49 @@ class InspectionCreateTest {
 	}
 
 	@Test
+	void nullItemIsA400NotA500() {
+		post("{\"vehicle_id\":1,\"inspector_name\":\"X\",\"has_key\":true,\"items\":[null]}")
+				.statusCode(400)
+				.body("errors[0].field", is("items[0]"))
+				.body("errors[0].reason", is("must not be null"));
+	}
+
+	@Test
+	void nulCharacterIsA400NotA500() {
+		post("{\"vehicle_id\":1,\"inspector_name\":\"X\\u0000Y\",\"has_key\":true}")
+				.statusCode(400)
+				.body("errors[0].field", is("inspector_name"));
+
+		post("{\"vehicle_id\":1,\"inspector_name\":\"Rina\\nAPPROVED\",\"has_key\":true}")
+				.statusCode(400)
+				.body("errors[0].field", is("inspector_name"))
+				.body("errors[0].reason", is("must not contain control characters"));
+
+		post("{\"vehicle_id\":1,\"inspector_name\":\"Siti Nur'aini Ñoño 李明\",\"has_key\":true}")
+				.statusCode(201);
+
+		post("{\"vehicle_id\":1,\"inspector_name\":\"X\",\"has_key\":true,\"items\":["
+				+ "{\"point_code\":\"EXT_FRONT\",\"condition\":\"GOOD\",\"note\":\"a\\u0000b\"}]}")
+				.statusCode(400)
+				.body("errors[0].field", is("items.EXT_FRONT"))
+				.body("errors[0].reason", containsString("NUL"));
+	}
+
+	@Test
+	void r3BlankPhotoRefDoesNotCountAsPhoto() {
+		post("{\"vehicle_id\":1,\"inspector_name\":\"X\",\"has_key\":true,\"items\":["
+				+ "{\"point_code\":\"EXT_FRONT\",\"condition\":\"MAJOR_DAMAGE\",\"photo_refs\":[\"\"]}]}")
+				.statusCode(400)
+				.body("errors.field", contains("items.EXT_FRONT"))
+				.body("errors[0].reason", containsString("must not be blank"));
+
+		post("{\"vehicle_id\":1,\"inspector_name\":\"X\",\"has_key\":true,\"items\":["
+				+ "{\"point_code\":\"EXT_FRONT\",\"condition\":\"MAJOR_DAMAGE\",\"photo_refs\":[null]}]}")
+				.statusCode(400)
+				.body("errors[0].field", is("items.EXT_FRONT"));
+	}
+
+	@Test
 	void unknownVehicleReturns404() {
 		post("{\"vehicle_id\":999,\"inspector_name\":\"X\",\"has_key\":true}")
 				.statusCode(404)

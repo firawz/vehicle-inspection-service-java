@@ -157,6 +157,8 @@ public class SyncItemProcessor {
 			errors.add(new FieldError("inspector_name", "is required"));
 		} else if (item.inspectorName().length() > MAX_NAME_LENGTH) {
 			errors.add(new FieldError("inspector_name", "must be at most " + MAX_NAME_LENGTH + " characters"));
+		} else if (InspectionValidator.hasControlChar(item.inspectorName())) {
+			errors.add(new FieldError("inspector_name", "must not contain control characters"));
 		}
 		if (item.hasKey() == null) {
 			errors.add(new FieldError("has_key", "is required"));

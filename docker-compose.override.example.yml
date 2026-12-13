@@ -1,0 +1,11 @@
+# Hanya untuk pengembangan di komputer sendiri. Salin menjadi docker-compose.override.yml
+# (file itu diabaikan git dan dibaca otomatis oleh docker compose).
+# Isinya membuka port database ke komputer ini, supaya bisa diakses dari DBeaver, MongoDB Compass,
+# atau ./mvnw quarkus:dev. Tanpa file ini, database hanya terjangkau dari dalam jaringan Docker.
+services:
+  postgres:
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+  mongo:
+    ports:
+      - "${MONGO_PORT:-27017}:27017"

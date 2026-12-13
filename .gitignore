@@ -61,3 +61,6 @@ __pycache__/
 # Log dan file sistem
 *.log
 Thumbs.db
+
+# Override compose khusus komputer sendiri (contoh: docker-compose.override.example.yml)
+docker-compose.override.yml
