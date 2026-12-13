@@ -12,6 +12,7 @@ import com.firaz.inspection.dto.FieldError;
 import com.firaz.inspection.dto.InspectionDto;
 import com.firaz.inspection.dto.InspectionPage;
 import com.firaz.inspection.dto.InspectionSummaryDto;
+import com.firaz.inspection.dto.Cursor;
 import com.firaz.inspection.dto.ListQuery;
 import com.firaz.inspection.dto.ItemRequest;
 import com.firaz.inspection.dto.TransitionRequest;
@@ -188,18 +189,33 @@ public class InspectionService {
 	// E5
 	@Transactional
 	public InspectionPage list(ListQuery query) {
-		PanacheQuery<Inspection> search = inspectionRepository.search(query.status(), query.vehicleId());
-		long total = search.count();
+		PanacheQuery<Inspection> search = inspectionRepository.search(query.status(), query.vehicleId(), query.cursor());
+		int limit = query.limit();
 
-		List<InspectionSummaryDto> items = new ArrayList<>();
-		long offset = (long) (query.page() - 1) * query.limit();
-		// Halaman di luar jangkauan: tidak perlu mengambil baris sama sekali.
-		if (offset < total) {
-			for (Inspection inspection : search.page(Page.of(query.page() - 1, query.limit())).list()) {
-				items.add(InspectionSummaryDto.from(inspection));
-			}
+		Long total = null;
+		long offset = 0;
+		boolean empty = false;
+		if (query.cursor() == null) {
+			total = search.count();
+			offset = (long) (query.page() - 1) * limit;
+			// Halaman di luar jangkauan: tidak perlu mengambil baris sama sekali.
+			empty = offset >= total;
 		}
-		return new InspectionPage(items, total);
+
+		List<Inspection> rows = empty ? List.of() : search.range((int) offset, (int) (offset + limit)).list();
+		// Ambil satu baris lebih; kalau ada, masih ada halaman berikutnya.
+		String nextCursor = null;
+		if (rows.size() > limit) {
+			rows = rows.subList(0, limit);
+			Inspection last = rows.get(limit - 1);
+			nextCursor = new Cursor(last.updatedAt, last.id).encode();
+		}
+
+		List<InspectionSummaryDto> items = new ArrayList<>(rows.size());
+		for (Inspection inspection : rows) {
+			items.add(InspectionSummaryDto.from(inspection));
+		}
+		return new InspectionPage(items, total, nextCursor);
 	}
 
 	// E8

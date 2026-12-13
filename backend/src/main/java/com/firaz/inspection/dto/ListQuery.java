@@ -6,12 +6,14 @@ import java.util.List;
 import com.firaz.inspection.entity.InspectionStatus;
 import com.firaz.inspection.error.ApiException;
 
-public record ListQuery(InspectionStatus status, Long vehicleId, int page, int limit) {
+// cursor null = mode offset (pakai page); cursor ada = mode keyset.
+public record ListQuery(InspectionStatus status, Long vehicleId, int page, int limit, Cursor cursor) {
 
 	public static final int DEFAULT_LIMIT = 10;
 	public static final int MAX_LIMIT = 100;
 
-	public static ListQuery parse(String status, String vehicleId, String page, String limit) {
+	public static ListQuery parse(String status, String vehicleId, String page, String limit,
+			String cursor) {
 		List<FieldError> errors = new ArrayList<>();
 
 		InspectionStatus parsedStatus = null;
@@ -36,10 +38,22 @@ public record ListQuery(InspectionStatus status, Long vehicleId, int page, int l
 		// limit di atas 100 dipotong jadi 100. meta.limit di respons menunjukkan angka yang dipakai.
 		int parsedLimit = Math.min(parseWholeNumber(limit, DEFAULT_LIMIT, "limit", errors), MAX_LIMIT);
 
+		Cursor parsedCursor = null;
+		if (cursor != null && !cursor.isBlank()) {
+			if (page != null && !page.isBlank()) {
+				errors.add(new FieldError("cursor", "use either page or cursor"));
+			} else {
+				parsedCursor = Cursor.decode(cursor);
+				if (parsedCursor == null) {
+					errors.add(new FieldError("cursor", "invalid cursor"));
+				}
+			}
+		}
+
 		if (!errors.isEmpty()) {
 			throw ApiException.badRequest("Validation failed", errors);
 		}
-		return new ListQuery(parsedStatus, parsedVehicleId, parsedPage, parsedLimit);
+		return new ListQuery(parsedStatus, parsedVehicleId, parsedPage, parsedLimit, parsedCursor);
 	}
 
 	private static int parseWholeNumber(String value, int fallback, String field, List<FieldError> errors) {

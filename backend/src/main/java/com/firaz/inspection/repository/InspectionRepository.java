@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import com.firaz.inspection.dto.Cursor;
 import com.firaz.inspection.entity.Inspection;
 import com.firaz.inspection.entity.InspectionStatus;
 
@@ -19,7 +20,7 @@ public class InspectionRepository implements PanacheRepositoryBase<Inspection, U
 
 	// Filter status dan vehicle_id bersifat opsional. Urut updated_at menurun; id sebagai pembeda
 	// supaya urutan antar halaman stabil kalau ada dua baris dengan waktu yang sama.
-	public PanacheQuery<Inspection> search(InspectionStatus status, Long vehicleId) {
+	public PanacheQuery<Inspection> search(InspectionStatus status, Long vehicleId, Cursor cursor) {
 		List<String> conditions = new ArrayList<>();
 		Parameters params = new Parameters();
 		if (status != null) {
@@ -29,6 +30,13 @@ public class InspectionRepository implements PanacheRepositoryBase<Inspection, U
 		if (vehicleId != null) {
 			conditions.add("vehicle.id = :vehicleId");
 			params.and("vehicleId", vehicleId);
+		}
+		// Keyset: baris setelah cursor pada urutan updated_at menurun, id menaik. Arah campur, jadi tidak
+		// bisa pakai row-value; "updatedAt <= :u" yang berlebih memberi PostgreSQL rentang pada indeks.
+		if (cursor != null) {
+			conditions.add("updatedAt <= :cursorUpdatedAt and (updatedAt < :cursorUpdatedAt"
+					+ " or (updatedAt = :cursorUpdatedAt and id > :cursorId))");
+			params.and("cursorUpdatedAt", cursor.updatedAt()).and("cursorId", cursor.id());
 		}
 		Sort sort = Sort.by("updatedAt", Sort.Direction.Descending).and("id");
 		return find(String.join(" and ", conditions), sort, params);

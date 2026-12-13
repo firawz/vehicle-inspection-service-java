@@ -74,17 +74,19 @@ public class InspectionResource {
 
 	@GET
 	@Operation(summary = "E5: list inspections, newest update first")
-	@APIResponse(responseCode = "200", description = "One page of inspections, with page, limit and total in meta")
-	@APIResponse(responseCode = "400", description = "Invalid status, vehicle_id, page or limit", content = @Content(schema = @Schema(implementation = ErrorEnvelope.class)))
+	@APIResponse(responseCode = "200", description = "One page of inspections. meta has page, limit and total (offset mode) or limit only (cursor mode), plus next_cursor unless this is the last page")
+	@APIResponse(responseCode = "400", description = "Invalid status, vehicle_id, page, limit or cursor", content = @Content(schema = @Schema(implementation = ErrorEnvelope.class)))
 	public Envelope<List<InspectionSummaryDto>> list(
 			@Parameter(description = "DRAFT, SUBMITTED, APPROVED or RECHECK") @QueryParam("status") String status,
 			@Parameter(description = "Only inspections of this vehicle") @QueryParam("vehicle_id") String vehicleId,
-			@Parameter(description = "Starts at 1, default 1") @QueryParam("page") String page,
-			@Parameter(description = "Default 10, maximum 100") @QueryParam("limit") String limit) {
-		ListQuery query = ListQuery.parse(status, vehicleId, page, limit);
+			@Parameter(description = "Starts at 1, default 1. Cannot be combined with cursor") @QueryParam("page") String page,
+			@Parameter(description = "Default 10, maximum 100") @QueryParam("limit") String limit,
+			@Parameter(description = "Opaque keyset cursor: meta.next_cursor of the previous response. Replaces page; meta then has only limit and next_cursor") @QueryParam("cursor") String cursor) {
+		ListQuery query = ListQuery.parse(status, vehicleId, page, limit, cursor);
 		InspectionPage result = inspectionService.list(query);
+		boolean keyset = query.cursor() != null;
 		return Envelope.ok("Inspections retrieved successfully", result.items(),
-				new PageMeta(query.page(), query.limit(), result.total()));
+				new PageMeta(keyset ? null : query.page(), query.limit(), result.total(), result.nextCursor()));
 	}
 
 	@GET
