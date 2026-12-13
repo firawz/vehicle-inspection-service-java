@@ -12,6 +12,7 @@ import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
 import io.quarkus.panache.common.Parameters;
 import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.LockModeType;
 
 @ApplicationScoped
 public class InspectionRepository implements PanacheRepositoryBase<Inspection, UUID> {
@@ -31,6 +32,10 @@ public class InspectionRepository implements PanacheRepositoryBase<Inspection, U
 		}
 		Sort sort = Sort.by("updatedAt", Sort.Direction.Descending).and("id");
 		return find(String.join(" and ", conditions), sort, params);
+	}
+
+	public Inspection findByClientIdForUpdate(UUID clientId) {
+		return find("clientId = ?1", clientId).withLock(LockModeType.PESSIMISTIC_WRITE).firstResult();
 	}
 
 	// Ambil inspeksi bersama kendaraan dan item-nya dalam satu query.

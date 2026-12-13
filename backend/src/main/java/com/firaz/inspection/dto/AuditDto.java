@@ -16,8 +16,9 @@ public record AuditDto(
 		Map<String, Object> meta) {
 
 	public static AuditDto from(Document doc) {
+		String inspectionId = doc.getString("inspection_id");
 		return new AuditDto(
-				UUID.fromString(doc.getString("inspection_id")),
+				inspectionId == null ? null : UUID.fromString(inspectionId),
 				doc.getString("action"),
 				doc.getString("from_status"),
 				doc.getString("to_status"),

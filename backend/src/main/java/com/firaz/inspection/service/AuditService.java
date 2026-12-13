@@ -36,7 +36,7 @@ public class AuditService {
 	public void record(UUID inspectionId, String action, String fromStatus, String toStatus,
 			String actor, Map<String, Object> meta) {
 		Document doc = new Document()
-				.append("inspection_id", inspectionId.toString())
+				.append("inspection_id", inspectionId == null ? null : inspectionId.toString())
 				.append("action", action)
 				.append("from_status", fromStatus)
 				.append("to_status", toStatus)

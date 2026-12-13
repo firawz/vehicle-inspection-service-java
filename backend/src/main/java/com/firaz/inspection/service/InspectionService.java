@@ -218,7 +218,7 @@ public class InspectionService {
 		}
 	}
 
-	private InspectionItem toItem(Inspection inspection, ItemRequest itemRequest) {
+	static InspectionItem toItem(Inspection inspection, ItemRequest itemRequest) {
 		InspectionItem item = new InspectionItem();
 		item.inspection = inspection;
 		item.pointCode = itemRequest.pointCode();

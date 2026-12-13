@@ -20,9 +20,12 @@ import com.firaz.inspection.dto.InspectionPage;
 import com.firaz.inspection.dto.InspectionSummaryDto;
 import com.firaz.inspection.dto.ListQuery;
 import com.firaz.inspection.dto.PageMeta;
+import com.firaz.inspection.dto.SyncRequest;
+import com.firaz.inspection.dto.SyncResponse;
 import com.firaz.inspection.dto.TransitionRequest;
 import com.firaz.inspection.dto.UpdateInspectionRequest;
 import com.firaz.inspection.service.InspectionService;
+import com.firaz.inspection.service.SyncService;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -43,9 +46,11 @@ import jakarta.ws.rs.core.MediaType;
 public class InspectionResource {
 
 	private final InspectionService inspectionService;
+	private final SyncService syncService;
 
-	public InspectionResource(InspectionService inspectionService) {
+	public InspectionResource(InspectionService inspectionService, SyncService syncService) {
 		this.inspectionService = inspectionService;
+		this.syncService = syncService;
 	}
 
 	@POST
@@ -56,6 +61,15 @@ public class InspectionResource {
 	@APIResponse(responseCode = "404", description = "Vehicle not found", content = @Content(schema = @Schema(implementation = ErrorEnvelope.class)))
 	public Envelope<InspectionDto> create(@NotNull @Valid CreateInspectionRequest request) {
 		return Envelope.ok("Inspection created successfully", inspectionService.create(request));
+	}
+
+	@POST
+	@Path("/sync")
+	@Operation(summary = "E7: sync a batch from an offline device. Idempotent by client_id; each inspection is processed on its own")
+	@APIResponse(responseCode = "200", description = "One result per inspection, in request order: CREATED, UPDATED, DUPLICATE, CONFLICT or REJECTED")
+	@APIResponse(responseCode = "400", description = "Body has no inspections array", content = @Content(schema = @Schema(implementation = ErrorEnvelope.class)))
+	public Envelope<SyncResponse> sync(@NotNull @Valid SyncRequest request) {
+		return Envelope.ok("Sync processed successfully", syncService.sync(request));
 	}
 
 	@GET
