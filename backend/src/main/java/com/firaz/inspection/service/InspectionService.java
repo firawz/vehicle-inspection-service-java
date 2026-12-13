@@ -10,6 +10,9 @@ import com.firaz.inspection.dto.AuditDto;
 import com.firaz.inspection.dto.CreateInspectionRequest;
 import com.firaz.inspection.dto.FieldError;
 import com.firaz.inspection.dto.InspectionDto;
+import com.firaz.inspection.dto.InspectionPage;
+import com.firaz.inspection.dto.InspectionSummaryDto;
+import com.firaz.inspection.dto.ListQuery;
 import com.firaz.inspection.dto.ItemRequest;
 import com.firaz.inspection.dto.TransitionRequest;
 import com.firaz.inspection.dto.UpdateInspectionRequest;
@@ -22,6 +25,8 @@ import com.firaz.inspection.error.ApiException;
 import com.firaz.inspection.repository.InspectionRepository;
 import com.firaz.inspection.repository.VehicleRepository;
 
+import io.quarkus.hibernate.orm.panache.PanacheQuery;
+import io.quarkus.panache.common.Page;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
@@ -178,6 +183,23 @@ public class InspectionService {
 		auditService.record(inspection.id, "STATUS_CHANGE", from.name(), target.name(), request.actor(), meta);
 
 		return InspectionDto.from(inspection);
+	}
+
+	// E5
+	@Transactional
+	public InspectionPage list(ListQuery query) {
+		PanacheQuery<Inspection> search = inspectionRepository.search(query.status(), query.vehicleId());
+		long total = search.count();
+
+		List<InspectionSummaryDto> items = new ArrayList<>();
+		long offset = (long) (query.page() - 1) * query.limit();
+		// Halaman di luar jangkauan: tidak perlu mengambil baris sama sekali.
+		if (offset < total) {
+			for (Inspection inspection : search.page(Page.of(query.page() - 1, query.limit())).list()) {
+				items.add(InspectionSummaryDto.from(inspection));
+			}
+		}
+		return new InspectionPage(items, total);
 	}
 
 	// E8

@@ -1,14 +1,37 @@
 package com.firaz.inspection.repository;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import com.firaz.inspection.entity.Inspection;
+import com.firaz.inspection.entity.InspectionStatus;
 
+import io.quarkus.hibernate.orm.panache.PanacheQuery;
 import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
+import io.quarkus.panache.common.Parameters;
+import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
 
 @ApplicationScoped
 public class InspectionRepository implements PanacheRepositoryBase<Inspection, UUID> {
+
+	// Filter status dan vehicle_id bersifat opsional. Urut updated_at menurun; id sebagai pembeda
+	// supaya urutan antar halaman stabil kalau ada dua baris dengan waktu yang sama.
+	public PanacheQuery<Inspection> search(InspectionStatus status, Long vehicleId) {
+		List<String> conditions = new ArrayList<>();
+		Parameters params = new Parameters();
+		if (status != null) {
+			conditions.add("status = :status");
+			params.and("status", status);
+		}
+		if (vehicleId != null) {
+			conditions.add("vehicle.id = :vehicleId");
+			params.and("vehicleId", vehicleId);
+		}
+		Sort sort = Sort.by("updatedAt", Sort.Direction.Descending).and("id");
+		return find(String.join(" and ", conditions), sort, params);
+	}
 
 	// Ambil inspeksi bersama kendaraan dan item-nya dalam satu query.
 	public Inspection findWithItems(UUID id) {

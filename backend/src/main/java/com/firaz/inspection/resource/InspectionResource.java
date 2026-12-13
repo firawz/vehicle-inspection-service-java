@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
@@ -15,6 +16,10 @@ import com.firaz.inspection.dto.CreateInspectionRequest;
 import com.firaz.inspection.dto.Envelope;
 import com.firaz.inspection.dto.ErrorEnvelope;
 import com.firaz.inspection.dto.InspectionDto;
+import com.firaz.inspection.dto.InspectionPage;
+import com.firaz.inspection.dto.InspectionSummaryDto;
+import com.firaz.inspection.dto.ListQuery;
+import com.firaz.inspection.dto.PageMeta;
 import com.firaz.inspection.dto.TransitionRequest;
 import com.firaz.inspection.dto.UpdateInspectionRequest;
 import com.firaz.inspection.service.InspectionService;
@@ -27,6 +32,7 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
@@ -50,6 +56,21 @@ public class InspectionResource {
 	@APIResponse(responseCode = "404", description = "Vehicle not found", content = @Content(schema = @Schema(implementation = ErrorEnvelope.class)))
 	public Envelope<InspectionDto> create(@NotNull @Valid CreateInspectionRequest request) {
 		return Envelope.ok("Inspection created successfully", inspectionService.create(request));
+	}
+
+	@GET
+	@Operation(summary = "E5: list inspections, newest update first")
+	@APIResponse(responseCode = "200", description = "One page of inspections, with page, limit and total in meta")
+	@APIResponse(responseCode = "400", description = "Invalid status, vehicle_id, page or limit", content = @Content(schema = @Schema(implementation = ErrorEnvelope.class)))
+	public Envelope<List<InspectionSummaryDto>> list(
+			@Parameter(description = "DRAFT, SUBMITTED, APPROVED or RECHECK") @QueryParam("status") String status,
+			@Parameter(description = "Only inspections of this vehicle") @QueryParam("vehicle_id") String vehicleId,
+			@Parameter(description = "Starts at 1, default 1") @QueryParam("page") String page,
+			@Parameter(description = "Default 10, maximum 100") @QueryParam("limit") String limit) {
+		ListQuery query = ListQuery.parse(status, vehicleId, page, limit);
+		InspectionPage result = inspectionService.list(query);
+		return Envelope.ok("Inspections retrieved successfully", result.items(),
+				new PageMeta(query.page(), query.limit(), result.total()));
 	}
 
 	@GET
