@@ -1,11 +1,10 @@
 package com.firaz.inspection.dto;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.firaz.inspection.entity.Vehicle;
 
 public record VehicleDto(
         Long id,
-        @JsonProperty("plate_number") String plateNumber,
+        String plateNumber,
         String type,
         String brand,
         String model,

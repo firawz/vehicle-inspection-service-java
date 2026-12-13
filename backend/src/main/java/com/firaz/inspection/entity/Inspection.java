@@ -20,6 +20,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 
 @Entity
@@ -59,5 +60,6 @@ public class Inspection {
 	public Instant updatedAt;
 
 	@OneToMany(mappedBy = "inspection", cascade = CascadeType.ALL, orphanRemoval = true)
+	@OrderBy("id")
 	public List<InspectionItem> items = new ArrayList<>();
 }

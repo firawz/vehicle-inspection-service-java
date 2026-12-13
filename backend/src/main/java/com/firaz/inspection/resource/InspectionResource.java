@@ -1,0 +1,53 @@
+package com.firaz.inspection.resource;
+
+import java.util.UUID;
+
+import com.firaz.inspection.dto.CreateInspectionRequest;
+import com.firaz.inspection.dto.Envelope;
+import com.firaz.inspection.dto.InspectionDto;
+import com.firaz.inspection.dto.UpdateInspectionRequest;
+import com.firaz.inspection.service.InspectionService;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+
+@Path("/api/v1/inspections")
+@Produces(MediaType.APPLICATION_JSON)
+@Consumes(MediaType.APPLICATION_JSON)
+public class InspectionResource {
+
+	private final InspectionService inspectionService;
+
+	public InspectionResource(InspectionService inspectionService) {
+		this.inspectionService = inspectionService;
+	}
+
+	@POST
+	public Response create(@NotNull @Valid CreateInspectionRequest request) {
+		InspectionDto created = inspectionService.create(request);
+		return Response.status(201)
+				.entity(Envelope.ok("Inspection created successfully", created))
+				.build();
+	}
+
+	@GET
+	@Path("/{id}")
+	public Envelope<InspectionDto> get(@PathParam("id") UUID id) {
+		return Envelope.ok("Inspection retrieved successfully", inspectionService.get(id));
+	}
+
+	@PUT
+	@Path("/{id}")
+	public Envelope<InspectionDto> update(@PathParam("id") UUID id, @NotNull @Valid UpdateInspectionRequest request) {
+		return Envelope.ok("Inspection updated successfully", inspectionService.update(id, request));
+	}
+}
