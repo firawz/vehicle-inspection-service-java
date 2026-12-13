@@ -1,0 +1,47 @@
+Keyset (cursor) vs offset pagination for E5, measured 14-12-2026 03:43 WIB
+Data: 50,001 inspections (45,069 SUBMITTED), PostgreSQL 17 in docker compose, backend rebuilt at commit 084e16e.
+Steps: docker compose up --build -d backend, wait for /q/health/ready, then scripts/measure_list.py (30 runs after 5 warm-up, one run for all three URLs).
+The cursor is meta.next_cursor of offset page 1999, so the cursor page holds the same 20 rows as offset page 2000 (checked).
+EXPLAIN uses SQL written to match the repository query (same WHERE, ORDER BY updated_at DESC, id ASC, LIMIT limit+1).
+
+== row counts
+DRAFT|4932
+SUBMITTED|45069
+cursor after offset page 1999: MjAyNi0xMi0xM1QxNzoxODoyMi40NjAxODJafGY1YjRkMTIxLTZmZTgtNDM0OC05NjliLWU2YzBhZDI4N2I3OA
+== same rows check (page 2000 ids == cursor page ids)
+same 20 rows: yes
+== latency (one run, same backend)
+status=SUBMITTED&limit=20&page=1 median=9.0ms p95=35.0ms runs=30
+status=SUBMITTED&limit=20&page=2000 median=15.1ms p95=31.7ms runs=30
+status=SUBMITTED&limit=20&cursor=MjAyNi0xMi0xM1QxNzoxODoyMi40NjAxODJafGY1YjRkMTIxLTZmZTgtNDM0OC05NjliLWU2YzBhZDI4N2I3OA median=3.8ms p95=24.3ms runs=30
+== EXPLAIN keyset (cursor 2026-12-13T17:18:22.460182Z | f5b4d121-6fe8-4348-969b-e6c0ad287b78)
+                                                                                                                                 QUERY PLAN                                                                                                                                  
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.29..48.50 rows=21 width=75) (actual time=0.018..0.021 rows=21 loops=1)
+   Buffers: shared hit=3
+   ->  Index Scan using idx_inspection_updated_at on inspection  (cost=0.29..1487.98 rows=648 width=75) (actual time=0.017..0.019 rows=21 loops=1)
+         Index Cond: (updated_at <= '2026-12-13 17:18:22.460182+00'::timestamp with time zone)
+         Filter: (((status)::text = 'SUBMITTED'::text) AND ((updated_at < '2026-12-13 17:18:22.460182+00'::timestamp with time zone) OR ((updated_at = '2026-12-13 17:18:22.460182+00'::timestamp with time zone) AND (id > 'f5b4d121-6fe8-4348-969b-e6c0ad287b78'::uuid))))
+         Rows Removed by Filter: 1
+         Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=223
+ Planning Time: 0.379 ms
+ Execution Time: 0.039 ms
+(11 rows)
+
+== EXPLAIN offset page 2000
+                                                                       QUERY PLAN                                                                       
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=3014.80..3016.38 rows=21 width=75) (actual time=6.249..6.252 rows=21 loops=1)
+   Buffers: shared hit=852
+   ->  Index Scan using idx_inspection_updated_at on inspection  (cost=0.29..3400.17 rows=45091 width=75) (actual time=0.013..5.413 rows=40001 loops=1)
+         Filter: ((status)::text = 'SUBMITTED'::text)
+         Rows Removed by Filter: 4373
+         Buffers: shared hit=852
+ Planning:
+   Buffers: shared hit=198
+ Planning Time: 0.301 ms
+ Execution Time: 6.267 ms
+(10 rows)
+
