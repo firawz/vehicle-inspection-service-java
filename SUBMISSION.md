@@ -3,7 +3,7 @@
 | Item | Isi |
 |---|---|
 | Nama kandidat | <!-- FIRAZ --> |
-| URL repository | <!-- FIRAZ --> |
+| URL repository | https://github.com/firawz/vehicle-inspection-service-java |
 | Tag final | `v1.0-submission` |
 | Tanggal selesai | <!-- FIRAZ --> |
 | Total jam kerja (perkiraan jujur) | <!-- FIRAZ --> |
