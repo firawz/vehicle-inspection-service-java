@@ -30,6 +30,21 @@ import styles from './InspectionFormPage.module.css'
 
 const READ_ONLY_STATUSES: readonly Status[] = ['SUBMITTED', 'APPROVED']
 
+// Error summary links in screen order; the first one is also where focus goes after a failed check.
+function summaryLinks(fieldErrors: FieldErrors): SummaryLink[] {
+  const links: SummaryLink[] = []
+  if (fieldErrors['vehicle_id']) links.push({ id: 'field-vehicle_id', text: SCREEN.vehicle })
+  if (fieldErrors['inspector_name']) links.push({ id: 'field-inspector_name', text: SCREEN.inspector })
+  for (const point of POINTS) {
+    const messages = fieldErrors[`items.${point.point_code}`]
+    if (messages) links.push({ id: `field-items.${point.point_code}`, text: `${point.label}: ${messages[0]}` })
+  }
+  // has_key is a form field in the error map but the switch carries no message of its own.
+  const hasKeyErrors = fieldErrors['has_key']
+  if (hasKeyErrors) links.push({ id: 'field-has_key', text: `${SCREEN.hasKey}: ${hasKeyErrors[0]}` })
+  return links
+}
+
 // Route element for /inspections/:id, where the id "new" means an inspection not saved yet. One
 // route serves both URLs so React keeps the page mounted when a create moves it from
 // /inspections/new to the new id. Any other route change resets the form (key).
@@ -123,6 +138,15 @@ function InspectionForm({ id, inspection, onCreated }: FormProps) {
   const [pending, setPending] = useState<Pending>(null)
   const [reloading, setReloading] = useState(false)
 
+  // Set by a failed client or server check; the effect moves focus once the errors are rendered.
+  const focusFirstError = useRef(false)
+  useEffect(() => {
+    if (!focusFirstError.current) return
+    focusFirstError.current = false
+    const first = summaryLinks(fieldErrors)[0]
+    if (first) document.getElementById(first.id)?.focus()
+  }, [fieldErrors])
+
   const status: Status = inspection?.status ?? 'DRAFT'
   const readOnly = READ_ONLY_STATUSES.includes(status)
   const dirty = isDirty(state, baseline)
@@ -179,6 +203,7 @@ function InspectionForm({ id, inspection, onCreated }: FormProps) {
 
   function showServerErrors(error: ApiError) {
     const { byField, unmatched: rest } = toFieldErrors(error.errors)
+    focusFirstError.current = true
     setFieldErrors(byField)
     setUnmatched(rest)
   }
@@ -236,6 +261,7 @@ function InspectionForm({ id, inspection, onCreated }: FormProps) {
       setFieldErrors({})
       return true
     }
+    focusFirstError.current = true
     setFieldErrors(errors)
     toast.error(TOAST.checkMarked)
     return false
@@ -305,16 +331,7 @@ function InspectionForm({ id, inspection, onCreated }: FormProps) {
   }
 
   const filled = filledCount(state)
-  const sectionErrorLinks: SummaryLink[] = []
-  if (fieldErrors['vehicle_id']) sectionErrorLinks.push({ id: 'field-vehicle_id', text: SCREEN.vehicle })
-  if (fieldErrors['inspector_name']) sectionErrorLinks.push({ id: 'field-inspector_name', text: SCREEN.inspector })
-  for (const point of POINTS) {
-    const messages = fieldErrors[`items.${point.point_code}`]
-    if (messages) sectionErrorLinks.push({ id: `field-items.${point.point_code}`, text: `${point.label}: ${messages[0]}` })
-  }
-  // has_key is a form field in the error map but the switch carries no message of its own.
-  const hasKeyErrors = fieldErrors['has_key']
-  if (hasKeyErrors) sectionErrorLinks.push({ id: 'field-has_key', text: `${SCREEN.hasKey}: ${hasKeyErrors[0]}` })
+  const sectionErrorLinks = summaryLinks(fieldErrors)
 
   return (
     <main className={styles.page}>

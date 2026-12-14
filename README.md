@@ -47,9 +47,12 @@ Configuration:
 
 One screen, at `/inspections/new` and `/inspections/:id`.
 
-| 1280 px | 768 px |
-|---|---|
-| ![Form at 1280 px with server errors](docs/screenshots/form-1280.png) | ![Form at 768 px](docs/screenshots/form-768.png) |
+| State | 1280 px | 768 px |
+|---|---|---|
+| New form | ![New form at 1280 px](docs/screenshots/new-1280.png) | ![New form at 768 px](docs/screenshots/new-768.png) |
+| Client-side errors (R3) | ![Errors at 1280 px](docs/screenshots/errors-1280.png) | ![Errors at 768 px](docs/screenshots/errors-768.png) |
+| SUBMITTED, read-only | ![Read-only at 1280 px](docs/screenshots/readonly-1280.png) | ![Read-only at 768 px](docs/screenshots/readonly-768.png) |
+| Stale version (409) | ![Stale banner at 1280 px](docs/screenshots/stale-1280.png) | ![Stale banner at 768 px](docs/screenshots/stale-768.png) |
 
 - **Simpan Draft** creates the inspection (E2) or updates it with its current `version` (E3). **Submit** saves first when
   there are unsaved changes, then moves the inspection to SUBMITTED (E6). Status and version are always shown.
