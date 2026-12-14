@@ -1,5 +1,5 @@
 import { SCREEN } from '../labels'
-import styles from './ConflictBanner.module.css'
+import { buttonSecondary } from './ui'
 
 interface Props {
   reloading: boolean
@@ -8,12 +8,15 @@ interface Props {
 
 export function ConflictBanner({ reloading, onReload }: Props) {
   return (
-    <div role="alert" className={styles.banner}>
-      <div>
-        <h2 className={styles.title}>{SCREEN.conflictTitle}</h2>
-        <p>{SCREEN.conflictBody}</p>
+    <div
+      role="alert"
+      className="flex flex-col gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div className="min-w-0 space-y-1">
+        <h2 className="text-sm font-semibold text-amber-900">{SCREEN.conflictTitle}</h2>
+        <p className="text-sm text-amber-900">{SCREEN.conflictBody}</p>
       </div>
-      <button type="button" className="btn" onClick={onReload} disabled={reloading}>
+      <button type="button" className={buttonSecondary} onClick={onReload} disabled={reloading} aria-busy={reloading}>
         {SCREEN.conflictReload}
       </button>
     </div>

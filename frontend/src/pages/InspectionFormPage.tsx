@@ -1,18 +1,20 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useReducer, useRef, useState } from 'react'
-import { useBlocker, useNavigate, useParams } from 'react-router'
+import { Link, useBlocker, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { ApiError } from '../api/client'
 import { inspectionKey, isUuid, useInspection, useSaveInspection, useSubmitInspection, useVehicles } from '../api/hooks'
-import type { FieldError, Inspection, Status } from '../api/types'
+import type { FieldError, Inspection, Status, Vehicle } from '../api/types'
 import { ConflictBanner } from '../components/ConflictBanner'
 import { ErrorSummary, type SummaryLink } from '../components/ErrorSummary'
 import { HeaderPanel, type Pending } from '../components/HeaderPanel'
 import { PointRow } from '../components/PointRow'
 import { SectionCard } from '../components/SectionCard'
+import { buttonSecondary } from '../components/ui'
 import { POINTS, POINTS_BY_SECTION, SECTIONS } from '../checklist'
 import { conflictKind, toFieldErrors } from '../form/errors'
 import {
+  emptyEditableCodes,
   emptyForm,
   filledCount,
   formReducer,
@@ -24,11 +26,20 @@ import {
   type FormState,
 } from '../form/model'
 import { validateForm, type FieldErrors } from '../form/validate'
-import { SCREEN, SECTION_LABEL, STATUS_LABEL, TOAST } from '../labels'
+import { SCREEN, SECTION_LABEL, STATUS_LABEL, STATUS_MESSAGE, TOAST } from '../labels'
 import { NotFound } from './NotFound'
-import styles from './InspectionFormPage.module.css'
 
 const READ_ONLY_STATUSES: readonly Status[] = ['SUBMITTED', 'APPROVED']
+
+// Page frame: one column with room for the fixed actions bar below lg, sticky panel + checklist from lg.
+const PAGE =
+  'mx-auto max-w-7xl px-4 pt-6 pb-40 sm:px-6 md:pb-28 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-x-8 lg:pb-12'
+
+const NOTICE_TONE: Partial<Record<Status, string>> = {
+  SUBMITTED: 'border-sky-200 bg-sky-50 text-sky-900',
+  APPROVED: 'border-emerald-200 bg-emerald-50 text-emerald-900',
+  RECHECK: 'border-amber-300 bg-amber-50 text-amber-900',
+}
 
 // Error summary links in screen order; the first one is also where focus goes after a failed check.
 function summaryLinks(fieldErrors: FieldErrors): SummaryLink[] {
@@ -52,7 +63,18 @@ export function InspectionFormPage() {
   const { id: routeId } = useParams()
   const id = routeId === 'new' ? undefined : routeId
   const [adoptedId, setAdoptedId] = useState<string | null>(null)
-  const key = id === undefined || id === adoptedId ? 'new' : id
+  // Coming back to /inspections/new (the "Inspeksi baru" link) starts a blank form, also when the
+  // inspection left behind was created on this page and so still uses the "new" key.
+  const [blankForms, setBlankForms] = useState(0)
+  const [previousId, setPreviousId] = useState(id)
+  if (id !== previousId) {
+    setPreviousId(id)
+    if (id === undefined) {
+      setAdoptedId(null)
+      setBlankForms((count) => count + 1)
+    }
+  }
+  const key = id === undefined || id === adoptedId ? `new-${blankForms}` : id
   return <FormLoader key={key} id={id} onCreated={setAdoptedId} />
 }
 
@@ -63,12 +85,15 @@ function FormLoader({ id, onCreated }: { id: string | undefined; onCreated: (id:
     if (query.error?.status === 404) return <NotFound />
     if (query.error && !query.data) {
       return (
-        <main className={styles.page}>
-          <div className={styles.loadError} role="alert">
-            <span>
+        <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
+          <div
+            role="alert"
+            className="flex flex-col gap-3 rounded-lg border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <p className="text-sm font-medium break-words text-red-800">
               {SCREEN.loadFailed}: {query.error.message}
-            </span>
-            <button type="button" className="btn" onClick={() => void query.refetch()}>
+            </p>
+            <button type="button" className={buttonSecondary} onClick={() => void query.refetch()}>
               {SCREEN.retry}
             </button>
           </div>
@@ -77,11 +102,18 @@ function FormLoader({ id, onCreated }: { id: string | undefined; onCreated: (id:
     }
     if (!query.data) {
       return (
-        <main className={styles.page} aria-busy="true">
-          <div className={styles.skeleton} role="status" aria-label={SCREEN.loadingInspection}>
-            <div className={styles.skeletonBlock} />
-            <div className={styles.skeletonBlock} />
-            <div className={styles.skeletonBlock} />
+        <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-6" aria-busy="true">
+          <div
+            role="status"
+            aria-label={SCREEN.loadingInspection}
+            className="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-x-8"
+          >
+            <div className="h-8 w-64 animate-pulse rounded-md bg-zinc-200 lg:col-span-2" />
+            <div className="h-72 animate-pulse rounded-lg border border-zinc-200 bg-white" />
+            <div className="space-y-4">
+              <div className="h-64 animate-pulse rounded-lg border border-zinc-200 bg-white" />
+              <div className="h-64 animate-pulse rounded-lg border border-zinc-200 bg-white" />
+            </div>
           </div>
         </main>
       )
@@ -94,8 +126,8 @@ function errorOf(error: unknown): ApiError {
   return error instanceof ApiError ? error : new ApiError(0, error instanceof Error ? error.message : String(error))
 }
 
-// Keys of the form fields cleared when the user edits them.
-function errorKeys(action: FormAction): string[] | 'engine' | null {
+// Keys of the form fields cleared when the user edits them. Reads the state before the edit.
+function errorKeys(action: FormAction, state: FormState): string[] | 'engine' | null {
   switch (action.type) {
     case 'vehicle':
       return ['vehicle_id']
@@ -106,11 +138,23 @@ function errorKeys(action: FormAction): string[] | 'engine' | null {
     case 'note':
     case 'photos':
       return [`items.${action.code}`]
+    case 'markSectionGood':
+      return emptyEditableCodes(state, action.section).map((code) => `items.${code}`)
     case 'hasKey':
       return 'engine'
     default:
       return null
   }
+}
+
+function vehicleTitle(vehicle: Vehicle) {
+  return (
+    <>
+      <span className="font-mono font-semibold">{vehicle.plate_number}</span>
+      <span className="text-zinc-500"> · </span>
+      {vehicle.brand} {vehicle.model} {vehicle.year}
+    </>
+  )
 }
 
 interface FormProps {
@@ -187,8 +231,8 @@ function InspectionForm({ id, inspection, onCreated }: FormProps) {
   }
 
   function edit(action: FormAction) {
+    const keys = errorKeys(action, state)
     dispatch(action)
-    const keys = errorKeys(action)
     if (keys === null) return
     setFieldErrors((current) => {
       const next = { ...current }
@@ -254,8 +298,9 @@ function InspectionForm({ id, inspection, onCreated }: FormProps) {
     toast.error(toastMessage(error.message))
   }
 
-  function validate(): boolean {
-    const errors = validateForm(state, isNew)
+  // The summary and the focus move carry a failed client check, so it gets no toast.
+  function validate(forSubmit: boolean): boolean {
+    const errors = validateForm(state, isNew, { forSubmit })
     setUnmatched([])
     if (Object.keys(errors).length === 0) {
       setFieldErrors({})
@@ -263,7 +308,6 @@ function InspectionForm({ id, inspection, onCreated }: FormProps) {
     }
     focusFirstError.current = true
     setFieldErrors(errors)
-    toast.error(TOAST.checkMarked)
     return false
   }
 
@@ -285,7 +329,7 @@ function InspectionForm({ id, inspection, onCreated }: FormProps) {
   }
 
   async function handleSave() {
-    if (!validate()) return
+    if (!validate(false)) return
     setPending('save')
     try {
       const saved = await persist(TOAST.saveFailed)
@@ -302,7 +346,7 @@ function InspectionForm({ id, inspection, onCreated }: FormProps) {
   }
 
   async function handleSubmit() {
-    if (!validate()) return
+    if (!validate(true)) return
     setPending('submit')
     try {
       let target = id
@@ -332,13 +376,24 @@ function InspectionForm({ id, inspection, onCreated }: FormProps) {
 
   const filled = filledCount(state)
   const sectionErrorLinks = summaryLinks(fieldErrors)
+  const vehicle = vehicles.data?.find((candidate) => candidate.id === state.vehicleId)
+  const statusMessage = STATUS_MESSAGE[status]
 
   return (
-    <main className={styles.page}>
-      <div className={styles.heading}>
-        <h1 className={styles.title}>{isNew ? SCREEN.newTitle : SCREEN.title}</h1>
-        {!isNew && <span className={`${styles.sub} mono`}>{id}</span>}
-      </div>
+    <main className={PAGE}>
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-3 lg:col-span-2">
+        <div className="min-w-0 space-y-1">
+          <h1 className="text-xl font-semibold tracking-tight text-balance break-words sm:text-2xl">
+            {isNew ? SCREEN.newTitle : vehicle ? vehicleTitle(vehicle) : SCREEN.title}
+          </h1>
+          {!isNew && <p className="font-mono text-xs break-all text-zinc-600">{id}</p>}
+        </div>
+        {!isNew && (
+          <Link to="/inspections/new" className={buttonSecondary}>
+            {SCREEN.newInspection}
+          </Link>
+        )}
+      </header>
 
       <HeaderPanel
         isNew={isNew}
@@ -363,14 +418,27 @@ function InspectionForm({ id, inspection, onCreated }: FormProps) {
         onSubmit={() => void handleSubmit()}
       />
 
-      <div className={styles.main}>
+      <div className="mt-6 flex min-w-0 flex-col gap-4 lg:mt-0">
+        {statusMessage && (
+          <p role="status" className={`rounded-lg border px-4 py-3 text-sm font-medium ${NOTICE_TONE[status]}`}>
+            {statusMessage}
+          </p>
+        )}
         {stale && <ConflictBanner reloading={reloading} onReload={() => void reloadLatest()} />}
         <ErrorSummary fieldLinks={sectionErrorLinks} unmatched={unmatched} />
         {SECTIONS.map((section) => {
           const points = POINTS_BY_SECTION[section]
           const sectionFilled = points.filter((point) => state.points[point.point_code]!.condition !== null).length
           return (
-            <SectionCard key={section} title={SECTION_LABEL[section]} filled={sectionFilled} total={points.length}>
+            <SectionCard
+              key={section}
+              section={section}
+              title={SECTION_LABEL[section]}
+              filled={sectionFilled}
+              total={points.length}
+              canMarkGood={!readOnly && emptyEditableCodes(state, section).length > 0}
+              onMarkGood={() => edit({ type: 'markSectionGood', section })}
+            >
               {points.map((point) => (
                 <PointRow
                   key={point.point_code}

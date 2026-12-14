@@ -1,5 +1,5 @@
-import type { Condition, Inspection, Item } from '../api/types'
-import { ENGINE_CODES, POINTS } from '../checklist'
+import type { Condition, Inspection, Item, Section } from '../api/types'
+import { ENGINE_CODES, POINTS, POINTS_BY_SECTION } from '../checklist'
 
 // One checklist point as typed on screen. `photos` is the raw comma-separated text of the input.
 export interface PointDraft {
@@ -24,6 +24,8 @@ export type FormAction =
   | { type: 'hasKey'; value: boolean }
   | { type: 'condition'; code: string; value: Condition }
   | { type: 'clear'; code: string }
+  // Sets GOOD on the empty, editable points of one section; filled points keep their condition.
+  | { type: 'markSectionGood'; section: Section }
   | { type: 'note'; code: string; value: string }
   | { type: 'photos'; code: string; value: string }
   | { type: 'reset'; state: FormState }
@@ -58,6 +60,13 @@ export function isEngineLocked(state: FormState, code: string): boolean {
   return !state.hasKey && ENGINE_CODES.includes(code)
 }
 
+// Point codes of a section that "Tandai semua Baik" would fill.
+export function emptyEditableCodes(state: FormState, section: Section): string[] {
+  return POINTS_BY_SECTION[section]
+    .map((point) => point.point_code)
+    .filter((code) => state.points[code]!.condition === null && !isEngineLocked(state, code))
+}
+
 function setPoint(state: FormState, code: string, patch: Partial<PointDraft>): FormState {
   return { ...state, points: { ...state.points, [code]: { ...state.points[code]!, ...patch } } }
 }
@@ -90,6 +99,13 @@ export function formReducer(state: FormState, action: FormAction): FormState {
       return isEngineLocked(state, action.code) ? state : setPoint(state, action.code, { condition: action.value })
     case 'clear':
       return isEngineLocked(state, action.code) ? state : setPoint(state, action.code, EMPTY_POINT)
+    case 'markSectionGood': {
+      const codes = emptyEditableCodes(state, action.section)
+      if (codes.length === 0) return state
+      const points = { ...state.points }
+      for (const code of codes) points[code] = { ...points[code]!, condition: 'GOOD' }
+      return { ...state, points }
+    }
     case 'note':
       return setPoint(state, action.code, { note: action.value })
     case 'photos':

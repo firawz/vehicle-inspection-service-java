@@ -19,9 +19,15 @@ function hasControlCharacter(value: string): boolean {
   return false
 }
 
+export interface ValidateOptions {
+  // Submit needs every point filled (client mirror of R5); a draft may leave points empty.
+  forSubmit?: boolean
+}
+
 // Client mirror of R2/R3 and the input limits, so the user sees mistakes before a request is sent.
 // R2 itself is enforced by the form model: ENGINE points are locked to NOT_INSPECTABLE while the key is off.
-export function validateForm(state: FormState, isNew: boolean): FieldErrors {
+// The server stays the authority for R5.
+export function validateForm(state: FormState, isNew: boolean, { forSubmit = false }: ValidateOptions = {}): FieldErrors {
   const errors: FieldErrors = {}
   const add = (field: string, message: string) => {
     ;(errors[field] ??= []).push(message)
@@ -42,7 +48,8 @@ export function validateForm(state: FormState, isNew: boolean): FieldErrors {
     const note = point.note.trim()
 
     if (point.condition === null) {
-      if (note !== '' || photos.length > 0) add(field, VALIDATION.conditionRequired)
+      if (forSubmit) add(field, VALIDATION.conditionMissing)
+      else if (note !== '' || photos.length > 0) add(field, VALIDATION.conditionRequired)
       continue
     }
     if (point.condition === 'NOT_INSPECTABLE' && note === '') add(field, VALIDATION.noteRequired)
