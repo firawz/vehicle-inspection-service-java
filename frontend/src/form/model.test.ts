@@ -91,43 +91,6 @@ describe('point actions', () => {
   })
 })
 
-describe('markSectionGood', () => {
-  it('fills only the empty points of that section and keeps existing conditions and texts', () => {
-    let state = withPoint(emptyForm(), 'EXT_ROOF', { condition: 'MAJOR_DAMAGE', note: 'Penyok', photos: 'atap.jpg' })
-    state = withPoint(state, 'EXT_FRONT', { note: 'Kotor' })
-
-    const next = formReducer(state, { type: 'markSectionGood', section: 'EXTERIOR' })
-
-    expect(next.points.EXT_ROOF).toEqual({ condition: 'MAJOR_DAMAGE', note: 'Penyok', photos: 'atap.jpg' })
-    expect(next.points.EXT_FRONT).toEqual({ condition: 'GOOD', note: 'Kotor', photos: '' })
-    for (const code of ['EXT_FRONT_RIGHT', 'EXT_REAR_RIGHT', 'EXT_REAR', 'EXT_REAR_LEFT', 'EXT_FRONT_LEFT']) {
-      expect(next.points[code]?.condition).toBe('GOOD')
-    }
-  })
-
-  it('leaves the other sections untouched', () => {
-    const next = formReducer(emptyForm(), { type: 'markSectionGood', section: 'INTERIOR' })
-
-    expect(filledCount(next)).toBe(5)
-    expect(next.points.EXT_FRONT?.condition).toBeNull()
-    expect(next.points.ENG_BAY?.condition).toBeNull()
-  })
-
-  it('fills the ENGINE points while the key is available', () => {
-    const next = formReducer(emptyForm(), { type: 'markSectionGood', section: 'ENGINE' })
-
-    expect(next.points.ENG_STARTUP?.condition).toBe('GOOD')
-    expect(next.points.ENG_BAY?.condition).toBe('GOOD')
-  })
-
-  it('skips the ENGINE points locked by key off', () => {
-    const locked = formReducer(emptyForm(), { type: 'hasKey', value: false })
-
-    expect(formReducer(locked, { type: 'markSectionGood', section: 'ENGINE' })).toBe(locked)
-    expect(locked.points.ENG_BAY?.condition).toBe('NOT_INSPECTABLE')
-  })
-})
-
 describe('fromInspection', () => {
   it('maps items onto their points and leaves the rest empty', () => {
     const state = fromInspection(inspection)

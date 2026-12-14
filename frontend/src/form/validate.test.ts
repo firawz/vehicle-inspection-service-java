@@ -66,30 +66,6 @@ describe('validateForm: partly filled point', () => {
   })
 })
 
-describe('validateForm: submit completeness', () => {
-  it('asks for a condition on every empty point when submitting', () => {
-    const errors = validateForm(form({}, { EXT_FRONT: { condition: 'GOOD' } }), false, { forSubmit: true })
-
-    expect(Object.keys(errors)).toHaveLength(13)
-    expect(errors['items.EXT_FRONT']).toBeUndefined()
-    expect(errors['items.INT_TRUNK']).toEqual(['Pilih kondisi untuk titik ini'])
-  })
-
-  it('gives one message per empty point, also when a note was typed without a condition', () => {
-    const errors = validateForm(form({}, { INT_TRUNK: { note: 'Kotor' } }), false, { forSubmit: true })
-
-    expect(errors['items.INT_TRUNK']).toEqual(['Pilih kondisi untuk titik ini'])
-  })
-
-  it('accepts a complete form, counting the ENGINE points locked by key off as filled', () => {
-    let state = formReducer(form(), { type: 'hasKey', value: false })
-    state = formReducer(state, { type: 'markSectionGood', section: 'EXTERIOR' })
-    state = formReducer(state, { type: 'markSectionGood', section: 'INTERIOR' })
-
-    expect(validateForm(state, false, { forSubmit: true })).toEqual({})
-  })
-})
-
 describe('validateForm: backend input limits', () => {
   it('rejects a note longer than 1000 characters', () => {
     const errors = validateForm(form({}, { EXT_FRONT: { condition: 'GOOD', note: 'x'.repeat(1001) } }), true)

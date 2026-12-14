@@ -1,0 +1,28 @@
+.summary {
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--error);
+  border-radius: var(--radius);
+  background: var(--error-bg);
+  color: var(--ink);
+}
+
+.title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--error);
+}
+
+.list {
+  margin: var(--space-1) 0 var(--space-2);
+  padding-left: var(--space-5);
+  font-size: var(--text-xs);
+  columns: 2 280px;
+}
+
+.list:last-child {
+  margin-bottom: 0;
+}
+
+.list a {
+  color: var(--ink);
+}

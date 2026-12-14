@@ -10,17 +10,10 @@ export const CONDITION_LABEL: Record<Condition, string> = {
 }
 
 export const STATUS_LABEL: Record<Status, string> = {
-  DRAFT: 'Draft',
+  DRAFT: 'Draf',
   SUBMITTED: 'Diajukan',
   APPROVED: 'Disetujui',
   RECHECK: 'Periksa ulang',
-}
-
-// Shown above the checklist. DRAFT needs no explanation.
-export const STATUS_MESSAGE: Partial<Record<Status, string>> = {
-  SUBMITTED: 'Sudah diajukan. Menunggu keputusan supervisor.',
-  APPROVED: 'Sudah disetujui. Inspeksi ini final dan tidak dapat diubah.',
-  RECHECK: 'Supervisor meminta pengecekan ulang. Perbaiki lalu ajukan lagi.',
 }
 
 export const SECTION_LABEL: Record<Section, string> = {
@@ -40,7 +33,6 @@ export const VALIDATION = {
   nameTooLong: (max: number) => `Nama inspektur maksimal ${max} karakter`,
   nameControlCharacter: 'Nama inspektur tidak boleh berisi tab atau baris baru',
   conditionRequired: 'Pilih kondisi, atau kosongkan catatan dan foto',
-  conditionMissing: 'Pilih kondisi untuk titik ini',
   noteRequired: 'Catatan wajib diisi untuk kondisi Tidak dapat diperiksa',
   photoRequired: 'Isi minimal 1 nama file foto untuk kondisi Rusak berat',
   noteTooLong: (max: number) => `Catatan maksimal ${max} karakter`,
@@ -51,8 +43,6 @@ export const VALIDATION = {
 export const SCREEN = {
   title: 'Form inspeksi kendaraan',
   newTitle: 'Inspeksi baru',
-  newInspection: 'Inspeksi baru',
-  panel: 'Data inspeksi',
   vehicle: 'Kendaraan',
   vehiclePlaceholder: 'Pilih kendaraan',
   vehiclesLoading: 'Memuat kendaraan…',
@@ -68,21 +58,17 @@ export const SCREEN = {
   version: (version: number) => `Versi ${version}`,
   notSaved: 'Belum disimpan',
   progress: (filled: number, total: number) => `${filled}/${total} titik terisi`,
-  remaining: (count: number) => `${count} titik belum diisi`,
   save: 'Simpan Draft',
   saving: 'Menyimpan…',
   submit: 'Submit',
   submitting: 'Mengajukan…',
   condition: 'Kondisi',
   clear: 'Kosongkan',
-  markSectionGood: 'Tandai semua Baik',
-  addDetails: 'Tambah catatan atau foto',
   note: 'Catatan',
-  noteRequiredHint: 'Wajib diisi',
   photos: 'Foto',
-  photosHint: 'Nama file, pisahkan dengan koma. Contoh: depan-1.jpg, depan-2.jpg',
-  photosRequiredHint: 'Wajib minimal 1 nama file foto',
+  photosHint: 'Nama file, pisahkan dengan koma',
   lockedReason: 'Tanpa kunci: titik mesin otomatis Tidak dapat diperiksa',
+  readOnly: 'Inspeksi ini tidak dapat diubah lagi.',
   loadingInspection: 'Memuat inspeksi…',
   loadFailed: 'Inspeksi gagal dimuat',
   actions: 'Aksi inspeksi',
@@ -98,6 +84,7 @@ export const SCREEN = {
 } as const
 
 export const TOAST = {
+  checkMarked: 'Periksa isian yang ditandai',
   saved: (version: number) => `Draft tersimpan (versi ${version})`,
   submitted: 'Inspeksi diajukan',
   saveFailed: (message: string) => `Gagal menyimpan: ${message}`,

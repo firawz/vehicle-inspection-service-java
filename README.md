@@ -20,8 +20,7 @@ frontend/ (Vite, React, TypeScript)  ──HTTP──▶  backend/ (Quarkus REST
 - **Checklist**: `backend/src/main/resources/checklist.json` (moved there from the repository root). The backend loads it
   at startup; the frontend imports the same file at build time, so there is one copy.
 - **Frontend** (`frontend/src/`): `api/` is the typed client and the data hooks (TanStack Query), `form/` is the form
-  model and the client-side rules (pure functions with tests), `pages/` and `components/` are the screen, styled with
-  Tailwind CSS v4 utility classes.
+  model and the client-side rules (pure functions with tests), `pages/` and `components/` are the screen.
 
 ## Running
 
@@ -51,7 +50,7 @@ One screen, at `/inspections/new` and `/inspections/:id`.
 | State | 1280 px | 768 px |
 |---|---|---|
 | New form | ![New form at 1280 px](docs/screenshots/new-1280.png) | ![New form at 768 px](docs/screenshots/new-768.png) |
-| Client-side errors (R3, empty points) | ![Errors at 1280 px](docs/screenshots/errors-1280.png) | ![Errors at 768 px](docs/screenshots/errors-768.png) |
+| Client-side errors (R3) | ![Errors at 1280 px](docs/screenshots/errors-1280.png) | ![Errors at 768 px](docs/screenshots/errors-768.png) |
 | SUBMITTED, read-only | ![Read-only at 1280 px](docs/screenshots/readonly-1280.png) | ![Read-only at 768 px](docs/screenshots/readonly-768.png) |
 | Stale version (409) | ![Stale banner at 1280 px](docs/screenshots/stale-1280.png) | ![Stale banner at 768 px](docs/screenshots/stale-768.png) |
 
@@ -59,19 +58,11 @@ One screen, at `/inspections/new` and `/inspections/:id`.
   there are unsaved changes, then moves the inspection to SUBMITTED (E6). Status and version are always shown.
 - Client-side checks mirror R2 and R3: switching the key off locks both ENGINE points to NOT_INSPECTABLE (with a default
   note) and switching it back restores what was there; NOT_INSPECTABLE needs a note; MAJOR_DAMAGE needs a photo name.
-  Submit also needs a condition on every point and the screen shows how many are still empty; Simpan Draft accepts a
-  partly filled form. The server stays the authority (R5 is still checked by the server).
-- A point shows only its four conditions until it needs more: the note and photo fields open for MINOR_DAMAGE,
-  MAJOR_DAMAGE and NOT_INSPECTABLE, when they already hold text or the point has an error, or through "Tambah catatan
-  atau foto". "Tandai semua Baik" sets GOOD on the empty points of one section and never overwrites a chosen condition.
+  The server stays the authority (for example R5, all 14 points, is only checked by the server).
 - Server errors appear under their field (`items.<POINT_CODE>`, `inspector_name`, ...); errors without a field on the
-  screen go to a summary at the top. Every server result (saved, submitted, failed, conflict) ends with a toast; a
-  failed client-side check moves focus to the first error instead.
+  screen go to a summary at the top. Every save and submit ends with a toast.
 - A stale version (409) shows a banner with "Muat versi terbaru"; local edits stay until that button is pressed.
-  SUBMITTED and APPROVED inspections are read-only, with a message that says why; RECHECK can be edited and submitted
-  again and shows a notice that the supervisor asked for a recheck.
-- Styling is Tailwind CSS v4 with the default palette: zinc for neutrals, colour only for meaning (condition, status,
-  errors). Below 1024 px the status, progress and actions sit in a bar fixed to the bottom of the screen.
+  SUBMITTED and APPROVED inspections are read-only; RECHECK can be edited and submitted again.
 
 ## Bonus: keyset pagination (B3)
 

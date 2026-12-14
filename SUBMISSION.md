@@ -36,7 +36,7 @@
 | R2 tanpa kunci, titik ENGINE wajib NOT_INSPECTABLE | Selesai | Dicek di server; di form, mematikan kunci otomatis mengisi titik ENGINE |
 | R3 NOT_INSPECTABLE wajib note, MAJOR_DAMAGE wajib foto | Selesai | Dicek di server dan di form sebelum request dikirim |
 | R4 transisi status sah (selain itu 409) | Selesai | `InspectionTransitionTest`, `InspectionStatusTest` |
-| R5 SUBMITTED hanya bila 14 titik terisi | Selesai | Dicek di server, satu error per titik yang kurang; form juga mengecek sebelum Submit dan menampilkan jumlah titik yang belum diisi |
+| R5 SUBMITTED hanya bila 14 titik terisi | Selesai | Dicek di server, satu error per titik yang kurang; form menandai setiap titik tersebut |
 | R6 hanya DRAFT/RECHECK yang bisa diubah, version basi ditolak (409) | Selesai | `InspectionGetUpdateTest`; form menampilkan banner "Data sudah berubah di tempat lain" |
 | R7 audit log tercatat di MongoDB | Selesai | Ditulis di dalam transaksi PostgreSQL: kalau MongoDB gagal, perubahan dibatalkan |
 | S1 sync: client_id baru, CREATED | Selesai | `InspectionSyncTest.s1…` |
@@ -46,8 +46,8 @@
 | S5 sync: satu item invalid, item lain tetap diproses | Selesai | `InspectionSyncTest.s5…`; tiap inspeksi diproses di transaksinya sendiri |
 | Health check memeriksa PostgreSQL dan MongoDB | Selesai | `HealthAndOpenApiTest`; `/q/health/ready` |
 | Migrasi database dan index | Selesai | Flyway V1 sampai V6; index daftar inspeksi di V4 dan V6 |
-| Tes otomatis (minimal 4) | Selesai | Backend 80 tes (`./mvnw test`), frontend 48 tes (`npm test`) |
-| Frontend: halaman form inspeksi | Selesai | Tailwind CSS v4; dicek manual di browser pada lebar 1280 dan 768 px; screenshot di README § Frontend |
+| Tes otomatis (minimal 4) | Selesai | Backend 80 tes (`./mvnw test`), frontend 41 tes (`npm test`) |
+| Frontend: halaman form inspeksi | Selesai | Dicek manual di browser pada lebar 1280 dan 768 px; screenshot di README § Frontend |
 | Bonus (maksimal 1, sebutkan yang dikerjakan) | Selesai | B3 keyset pagination; angka di `docs/perf/keyset.txt` |
 
 ## 3. Performa (sebelum dan sesudah)
