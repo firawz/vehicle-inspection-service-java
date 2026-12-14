@@ -73,10 +73,70 @@ inspections are in `docs/perf/keyset.txt` (page 2000: offset 15.1 ms, cursor 3.8
 
 ## Technical decisions and trade-offs
 
-<!-- FIRAZ: write at least three decisions with their trade-offs, in your own words:
-     (1) why MongoDB for the audit log instead of PostgreSQL,
-     (2) the idempotency and conflict strategy of the sync endpoint (E7),
-     (3) one performance decision (index in b9c7b97 and/or keyset pagination). -->
+### 1. MongoDB untuk audit log, bukan PostgreSQL
+
+Karena sifat datanya yang dinamis dan volumenya bisa terus bertambah. Payload dari setiap aktivitas audit biasanya
+memiliki struktur yang berbeda-beda dan sering berubah mengikuti perkembangan fitur. Dengan skema MongoDB yang
+fleksibel, variasi payload tersebut bisa langsung disimpan tanpa perlu repot melakukan migrasi skema setiap ada
+perubahan. Di service ini pun isi `meta` sudah berbeda per jenis event: `STATUS_CHANGE` menyimpan `note`, sedangkan
+event sync menyimpan `client_id`, `device_id`, `base_version`, `server_version`, dan daftar error.
+
+**Trade-off:** PostgreSQL dan MongoDB tidak bisa berada dalam satu transaksi. Audit ditulis paling akhir, masih di dalam
+transaksi PostgreSQL. Kalau penulisan ke MongoDB gagal, perubahan di PostgreSQL ikut dibatalkan, jadi tidak ada
+perubahan status tanpa catatan audit (R7). Sebaliknya, kalau MongoDB berhasil lalu commit PostgreSQL gagal, tersisa
+satu catatan audit tanpa perubahan data. Celah ini diterima karena jauh lebih jarang dan lebih aman daripada kehilangan
+audit.
+
+### 2. Idempotensi dan konflik pada sync (E7)
+
+Untuk mencegah duplikasi data saat client melakukan retry, setiap inspeksi membawa `client_id`, yaitu UUID yang dibuat
+di sisi client. Key ini melekat pada inspeksinya: dibuat sekali saat inspeksi pertama kali dibuat di perangkat, lalu
+dipakai di setiap sync berikutnya untuk inspeksi yang sama. Kolom `client_id` di PostgreSQL unik, jadi satu `client_id`
+selalu menunjuk ke satu inspeksi di server.
+
+Hasil untuk satu inspeksi ditentukan dengan urutan berikut:
+
+- `client_id` belum ada di server: inspeksi dibuat (`CREATED`).
+- Isinya sama persis dengan data server (kendaraan, nama, kunci, status, dan semua item; urutan item tidak penting):
+  `DUPLICATE`. Tidak ada yang ditulis dan tidak ada audit, jadi retry dengan isi yang sama aman diulang berapa kali pun.
+- Isinya berbeda: dianggap perubahan. Konflik dicegah dengan optimistic locking lewat `base_version`, yaitu versi
+  server terakhir yang dilihat perangkat. Kalau `base_version` sudah basi, atau inspeksi di server sudah SUBMITTED
+  atau APPROVED, hasilnya `CONFLICT` beserta `server_version` dan `server_status`. Data server tidak ditimpa dan
+  perangkat yang harus menarik versi terbaru.
+- Selain itu perubahan divalidasi (R1–R5). Kalau lolos hasilnya `UPDATED` dan versinya naik, kalau tidak `REJECTED`
+  dengan daftar error.
+
+Dua request dengan `client_id` yang sama tidak diproses bersamaan: setiap inspeksi mengambil
+`pg_advisory_xact_lock` berdasarkan `client_id`, jadi request kedua menunggu yang pertama commit lalu menjadi
+`DUPLICATE` atau `CONFLICT`. Setiap inspeksi dalam batch diproses di transaksinya sendiri, jadi satu inspeksi yang
+gagal tidak menggagalkan yang lain.
+
+**Trade-off:** tidak ada penggabungan otomatis (merge). Kalau dua perangkat mengubah inspeksi yang sama, perangkat yang
+datang belakangan selalu mendapat `CONFLICT` dan perubahannya harus diulang dari versi server. Pilihan ini lebih
+sederhana dan tidak pernah diam-diam menimpa data, tetapi memindahkan beban penyelesaian konflik ke perangkat.
+
+### 3. Keputusan performa: indeks untuk daftar inspeksi (E5)
+
+Daftar inspeksi difilter berdasarkan status dan diurutkan `updated_at DESC, id`. Tanpa indeks, PostgreSQL membaca
+seluruh tabel (Seq Scan) lalu mengurutkan semuanya hanya untuk mengambil 20 baris. Di commit `b9c7b97` ditambahkan
+indeks `(status, updated_at DESC, id)` yang urutannya sama persis dengan filter dan sort E5 (migrasi V4). Diukur dengan
+50.001 inspeksi:
+
+| Query | Sebelum | Sesudah |
+|---|---|---|
+| SQL halaman 1 | 7,92 ms | 0,046 ms |
+| SQL halaman 2000 | 17,38 ms | 5,86 ms |
+| HTTP median halaman 1 | 17 ms | 9 ms |
+| HTTP median halaman 2000 | 21 ms | 11 ms |
+
+Untuk E5 tanpa filter status, commit `86f9264` menambahkan indeks `(vehicle_id, updated_at DESC, id)` dan
+`(updated_at DESC, id)` (migrasi V6).
+
+**Trade-off:** setiap indeks menambah biaya pada insert dan update, karena indeksnya ikut diperbarui. Ini diterima
+karena inspeksi jauh lebih sering dibaca daripada ditulis. Halaman dalam dengan `OFFSET` tetap membaca semua baris
+sebelumnya (halaman 2000 = 40.000 entri indeks), sehingga ditambahkan juga keyset pagination lewat `cursor` (bonus
+B3): halaman 2000 turun dari 15,1 ms ke 3,8 ms (`docs/perf/keyset.txt`). `count(*)` untuk `meta.total` tidak berubah
+(sekitar 5,8 ms) dan dilewati di mode cursor.
 
 ## Assumptions
 
